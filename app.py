@@ -174,17 +174,76 @@ def render_hero(lang: str) -> None:
     st.markdown(
         f"""
         <section class="vg-hero">
-          <div class="vg-eyebrow">{html.escape(t('hero_eyebrow', lang))}</div>
-          <h1>{html.escape(t('hero_title_main', lang))} <span>{html.escape(t('hero_title_accent', lang))}</span></h1>
-          <p class="vg-hero-copy">{html.escape(t('hero_body', lang))}</p>
-          <div class="vg-chips">{chips}</div>
+          <div class="vg-hero-content">
+            <div class="vg-eyebrow">{html.escape(t('hero_eyebrow', lang))}</div>
+            <h1>{html.escape(t('hero_title_main', lang))} <span>{html.escape(t('hero_title_accent', lang))}</span></h1>
+            <p class="vg-hero-copy">{html.escape(t('hero_body', lang))}</p>
+            <div class="vg-chips">{chips}</div>
+          </div>
+          <div class="vg-hero-visual" aria-hidden="true">
+            <div class="vg-radar-ring ring-one"></div>
+            <div class="vg-radar-ring ring-two"></div>
+            <div class="vg-radar-core">
+              <svg viewBox="0 0 180 80" role="presentation">
+                <path d="M4 42h12l6-17 10 35 10-45 11 53 10-36 9 20 9-31 11 43 10-28 8 12h12l8-24 10 36 8-18h18"/>
+              </svg>
+            </div>
+            <div class="vg-scan-pill"><span></span> Audio screening ready</div>
+          </div>
         </section>
         """,
         unsafe_allow_html=True,
     )
 
 
-def render_process_card(lang: str) -> None:
+def render_capability_overview() -> None:
+    cards = (
+        ("01", "Voice authenticity", "Three-way synthetic speech screening"),
+        ("02", "Channel resilience", "Opus and telephone condition comparison"),
+        ("03", "Long-call timeline", "Window-level review for calls up to 15 minutes"),
+        ("04", "Conversation intelligence", "Multilingual cues and anonymous speakers"),
+    )
+    content = "".join(
+        '<div class="vg-capability-card">'
+        f"<span>{index}</span><strong>{html.escape(title)}</strong>"
+        f"<p>{html.escape(body)}</p></div>"
+        for index, title, body in cards
+    )
+    st.markdown(
+        f'<section class="vg-capability-grid">{content}</section>',
+        unsafe_allow_html=True,
+    )
+
+
+def render_mode_intro(mode: str, lang: str) -> None:
+    if mode == "call":
+        eyebrow = "DEEP CALL REVIEW"
+        title = t("call_analysis_mode", lang)
+        body = (
+            "Analyze the synthetic-voice timeline first, then add transcription, "
+            "conversation risk, and anonymous speaker evidence."
+        )
+        badge = "30 sec to 15 min"
+    else:
+        eyebrow = "FAST AUTHENTICITY CHECK"
+        title = t("single_clip_mode", lang)
+        body = (
+            "Get a clear three-way result, compare transmission conditions, "
+            "and download a shareable evidence report."
+        )
+        badge = "1 to 30 sec"
+    st.markdown(
+        f"""
+        <section class="vg-mode-intro">
+          <div><span>{html.escape(eyebrow)}</span><h2>{html.escape(title)}</h2><p>{html.escape(body)}</p></div>
+          <strong>{html.escape(badge)}</strong>
+        </section>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_process_card(lang: str, call_mode: bool = False) -> None:
     steps = (
         ("01", t("step_one_title", lang), t("step_one_body", lang)),
         ("02", t("step_two_title", lang), t("step_two_body", lang)),
@@ -199,13 +258,19 @@ def render_process_card(lang: str) -> None:
         )
         for index, title, body in steps
     )
+    privacy_note = (
+        "Your recording stays inside the current app session. Avoid confidential "
+        "calls on a public demo URL."
+        if call_mode
+        else t("session_note", lang)
+    )
     st.markdown(
         f"""
         <aside class="vg-process-card">
           <h3>{html.escape(t('process_title', lang))}</h3>
           <p class="vg-process-intro">{html.escape(t('process_intro', lang))}</p>
           {steps_html}
-          <div class="vg-privacy-strip">◈&nbsp; {html.escape(t('session_note', lang))}</div>
+          <div class="vg-privacy-strip">◈&nbsp; {html.escape(privacy_note)}</div>
         </aside>
         """,
         unsafe_allow_html=True,
@@ -502,6 +567,183 @@ def render_conversation_report(
         st.info(f"Speaker-aware review unavailable: {speaker_analysis_error}")
 
 
+def build_call_chart_rows(report, lang: str) -> list[dict]:
+    """Build timeline rows while retaining silence as visible chart gaps."""
+    time_label = t("call_time_seconds", lang)
+    score_label = t("call_score_column", lang)
+    lower_label = t("call_lower_threshold", lang)
+    upper_label = t("call_upper_threshold", lang)
+    rows = []
+    previous_end = None
+    for score in report.window_scores:
+        if previous_end is not None and score.start_seconds > previous_end + 0.01:
+            rows.append(
+                {
+                    time_label: (previous_end + score.start_seconds) / 2,
+                    score_label: float("nan"),
+                    lower_label: 0.35,
+                    upper_label: 0.65,
+                }
+            )
+        rows.append(
+            {
+                time_label: (score.start_seconds + score.end_seconds) / 2,
+                score_label: score.p_fake,
+                lower_label: 0.35,
+                upper_label: 0.65,
+            }
+        )
+        previous_end = max(previous_end or 0.0, score.end_seconds)
+    return rows
+
+
+def render_call_timeline(report, lang: str, pd) -> None:
+    st.markdown("### Synthetic voice timeline")
+    st.caption(
+        "Review how the AI-likelihood score changes through the call. Gaps show "
+        "periods without enough speech for a window score."
+    )
+    time_label = t("call_time_seconds", lang)
+    chart_data = pd.DataFrame(build_call_chart_rows(report, lang)).set_index(time_label)
+    st.line_chart(chart_data)
+    st.caption(t("call_limit_note", lang))
+
+    st.markdown(f"#### {t('call_flagged_ranges', lang)}")
+    if report.flagged_ranges:
+        st.dataframe(
+            [
+                {
+                    t("call_start", lang): format_call_time(region.start_seconds),
+                    t("call_end", lang): format_call_time(region.end_seconds),
+                }
+                for region in report.flagged_ranges
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info(t("call_no_flagged", lang))
+
+
+def render_call_conversation_workspace(
+    report, audio_bytes: bytes, selected_hash: str
+) -> None:
+    st.markdown("### Conversation intelligence")
+    st.caption(
+        "Add multilingual transcription, manipulation-cue screening, and anonymous "
+        "Speaker A/B attribution to the acoustic timeline."
+    )
+    run_automatic_conversation = st.button(
+        "Transcribe and analyze conversation",
+        type="primary",
+        use_container_width=True,
+        key="run_automatic_conversation",
+    )
+    if run_automatic_conversation:
+        st.session_state.call_conversation_error = None
+        try:
+            with st.spinner("Transcribing, separating speakers, and analyzing cues..."):
+                conversation_result = speech_transcription.analyze_audio_conversation(
+                    audio_bytes
+                )
+            st.session_state.call_conversation_result = conversation_result
+            st.session_state.call_conversation_hash = selected_hash
+        except speech_transcription.TranscriptionError as exc:
+            st.session_state.call_conversation_result = None
+            st.session_state.call_conversation_hash = None
+            st.session_state.call_conversation_error = str(exc)
+        except Exception as exc:  # noqa: BLE001
+            LOGGER.exception("Automatic conversation analysis failed", exc_info=exc)
+            st.session_state.call_conversation_result = None
+            st.session_state.call_conversation_hash = None
+            st.session_state.call_conversation_error = (
+                "Automatic conversation analysis failed. Use the transcript CSV fallback."
+            )
+
+    if st.session_state.call_conversation_error:
+        st.error(st.session_state.call_conversation_error)
+
+    automatic_result = st.session_state.call_conversation_result
+    if (
+        automatic_result is not None
+        and st.session_state.call_conversation_hash == selected_hash
+    ):
+        render_conversation_report(
+            automatic_result.conversation,
+            automatic_result.transcription.segments,
+            "Automatically generated transcript",
+            automatic_result.transcription.model_id,
+            automatic_result.speaker_analysis,
+            automatic_result.speaker_analysis_error,
+        )
+
+    with st.expander("Use a timestamped transcript instead"):
+        st.caption(
+            "Upload a UTF-8 CSV with start_seconds, end_seconds, and text columns "
+            "when automatic transcription is unavailable."
+        )
+        transcript_upload = st.file_uploader(
+            "Timestamped transcript CSV",
+            type=["csv"],
+            key=f"call_transcript_{selected_hash}",
+        )
+        if transcript_upload is not None:
+            try:
+                transcript_segments = conversation_analysis.parse_transcript_csv(
+                    transcript_upload.getvalue(),
+                    call_duration_seconds=report.duration_seconds,
+                )
+                conversation_report = conversation_analysis.analyze_transcript(
+                    transcript_segments
+                )
+            except ValueError as exc:
+                st.error(str(exc))
+            else:
+                render_conversation_report(
+                    conversation_report,
+                    transcript_segments,
+                    "Uploaded transcript",
+                )
+
+
+def render_call_exports(report, safe_stem: str, lang: str) -> None:
+    st.markdown("### Export evidence")
+    st.caption(
+        "Download the window-level data for analysis or create a concise PDF for "
+        "review and presentation."
+    )
+    csv_column, pdf_column = st.columns(2, gap="medium")
+    with csv_column:
+        st.download_button(
+            label=t("call_csv_button", lang),
+            data=call_analysis.report_to_csv_bytes(report),
+            file_name=f"voice_guard_{safe_stem}_windows.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+    try:
+        call_report_pdf = evidence_report.generate_call_analysis_report(
+            report,
+            st.session_state.call_audio_filename or "call_recording",
+        )
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.exception("Call Analysis PDF generation failed", exc_info=exc)
+        st.warning(t("pdf_error", lang))
+    else:
+        with pdf_column:
+            st.download_button(
+                label=t("pdf_button", lang),
+                data=call_report_pdf,
+                file_name=f"voice_guard_{safe_stem}_call_analysis.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+            )
+    st.info(
+        "The exported evidence is an automated screening result. It does not prove "
+        "identity, authenticity, intent, or fraud."
+    )
+
+
 def render_call_analysis(lang: str) -> None:
     import pandas as pd
 
@@ -525,6 +767,7 @@ def render_call_analysis(lang: str) -> None:
                 help=t("call_upload_help", lang),
                 key="call_audio_upload",
             )
+            st.caption(t("call_upload_help", lang))
 
             audio_bytes = uploaded.getvalue() if uploaded is not None else None
 
@@ -600,7 +843,7 @@ def render_call_analysis(lang: str) -> None:
                 st.error(st.session_state.call_result_error)
 
     with process_col:
-        render_process_card(lang)
+        render_process_card(lang, call_mode=True)
 
     report = st.session_state.call_result
 
@@ -643,189 +886,42 @@ def render_call_analysis(lang: str) -> None:
         f"{format_call_time(report.highest_score_timestamp)}"
     )
 
-    st.divider()
-    st.subheader(t("call_timeline", lang))
-
-    time_label = t("call_time_seconds", lang)
-    score_label = t("call_score_column", lang)
-    lower_label = t("call_lower_threshold", lang)
-    upper_label = t("call_upper_threshold", lang)
-    chart_rows = []
-    previous_end = None
-    for score in report.window_scores:
-        if previous_end is not None and score.start_seconds > previous_end + 0.01:
-            chart_rows.append(
-                {
-                    time_label: (previous_end + score.start_seconds) / 2,
-                    score_label: float("nan"),
-                    lower_label: 0.35,
-                    upper_label: 0.65,
-                }
-            )
-        chart_rows.append(
-            {
-                time_label: (score.start_seconds + score.end_seconds) / 2,
-                score_label: score.p_fake,
-                lower_label: 0.35,
-                upper_label: 0.65,
-            }
-        )
-        previous_end = max(previous_end or 0.0, score.end_seconds)
-
-    chart_data = pd.DataFrame(chart_rows).set_index(time_label)
-
-    st.line_chart(chart_data)
-    st.caption(t("call_limit_note", lang))
-
-    st.divider()
-    st.subheader(t("call_flagged_ranges", lang))
-
-    if report.flagged_ranges:
-        flagged_data = [
-            {
-                t("call_start", lang): format_call_time(
-                    region.start_seconds
-                ),
-                t("call_end", lang): format_call_time(
-                    region.end_seconds
-                ),
-            }
-            for region in report.flagged_ranges
-        ]
-
-        st.dataframe(
-            flagged_data,
-            use_container_width=True,
-            hide_index=True,
-        )
-    else:
-        st.info(t("call_no_flagged", lang))
-
     safe_stem = "".join(
         char for char in Path(
         st.session_state.call_audio_filename or "call_recording"
         ).stem if char.isalnum() or char in "-_"
     )[:60] or "call_recording"
-
-    st.download_button(
-        label=t("call_csv_button", lang),
-        data=call_analysis.report_to_csv_bytes(report),
-        file_name=f"voice_guard_{safe_stem}_windows.csv",
-        mime="text/csv",
-        use_container_width=True,
+    timeline_tab, conversation_tab, export_tab = st.tabs(
+        ["◫  Voice timeline", "◎  Conversation", "⇩  Exports"]
     )
-
-    try:
-        call_report_pdf = evidence_report.generate_call_analysis_report(
-            report,
-            st.session_state.call_audio_filename or "call_recording",
-        )
-    except Exception as exc:  # noqa: BLE001
-        LOGGER.exception("Call Analysis PDF generation failed", exc_info=exc)
-        st.warning(t("pdf_error", lang))
-    else:
-        st.download_button(
-            label=t("pdf_button", lang),
-            data=call_report_pdf,
-            file_name=f"voice_guard_{safe_stem}_call_analysis.pdf",
-            mime="application/pdf",
-            use_container_width=True,
-        )
-
-    st.divider()
-    st.subheader("Automatic conversation tone and risk analysis")
-    st.caption(
-        "Voice Guard can transcribe the uploaded call with multilingual Whisper, "
-        "then run timestamped lexical tone and manipulation-cue risk screening. "
-        "The first run downloads the ASR model and may take several minutes."
-    )
-    run_automatic_conversation = st.button(
-        "Transcribe call and analyze conversation",
-        use_container_width=True,
-        key="run_automatic_conversation",
-    )
-    if run_automatic_conversation and audio_bytes is not None:
-        st.session_state.call_conversation_error = None
-        try:
-            with st.spinner("Transcribing and analyzing the call..."):
-                conversation_result = speech_transcription.analyze_audio_conversation(
-                    audio_bytes
-                )
-            st.session_state.call_conversation_result = conversation_result
-            st.session_state.call_conversation_hash = selected_hash
-        except speech_transcription.TranscriptionError as exc:
-            st.session_state.call_conversation_result = None
-            st.session_state.call_conversation_hash = None
-            st.session_state.call_conversation_error = str(exc)
-        except Exception as exc:  # noqa: BLE001
-            LOGGER.exception("Automatic conversation analysis failed", exc_info=exc)
-            st.session_state.call_conversation_result = None
-            st.session_state.call_conversation_hash = None
-            st.session_state.call_conversation_error = (
-                "Automatic conversation analysis failed. Use the transcript CSV fallback."
-            )
-
-    if st.session_state.call_conversation_error:
-        st.error(st.session_state.call_conversation_error)
-
-    automatic_result = st.session_state.call_conversation_result
-    if (
-        automatic_result is not None
-        and st.session_state.call_conversation_hash == selected_hash
-    ):
-        render_conversation_report(
-            automatic_result.conversation,
-            automatic_result.transcription.segments,
-            "Automatically generated transcript",
-            automatic_result.transcription.model_id,
-            automatic_result.speaker_analysis,
-            automatic_result.speaker_analysis_error,
-        )
-
-    st.markdown("#### Timestamped transcript fallback")
-    st.caption(
-        "If automatic transcription is unavailable, upload a UTF-8 CSV with "
-        "start_seconds, end_seconds, and text columns."
-    )
-    transcript_upload = st.file_uploader(
-        "Timestamped transcript CSV",
-        type=["csv"],
-        key=f"call_transcript_{selected_hash}",
-    )
-    if transcript_upload is not None:
-        try:
-            transcript_segments = conversation_analysis.parse_transcript_csv(
-                transcript_upload.getvalue(),
-                call_duration_seconds=report.duration_seconds,
-            )
-            conversation_report = conversation_analysis.analyze_transcript(
-                transcript_segments
-            )
-        except ValueError as exc:
-            st.error(str(exc))
-        else:
-            render_conversation_report(
-                conversation_report,
-                transcript_segments,
-                "Uploaded transcript",
-            )
+    with timeline_tab:
+        render_call_timeline(report, lang, pd)
+    with conversation_tab:
+        render_call_conversation_workspace(report, audio_bytes, selected_hash)
+    with export_tab:
+        render_call_exports(report, safe_stem, lang)
 
 def render_app() -> None:
     lang = current_lang()
     render_header(lang)
     render_hero(lang)
+    render_capability_overview()
 
-    mode = st.radio(
+    mode = st.segmented_control(
         t("mode_label", lang),
         options=["single", "call"],
         format_func=lambda value: (
-            t("single_clip_mode", lang)
+            f"⚡  {t('single_clip_mode', lang)}"
             if value == "single"
-            else t("call_analysis_mode", lang)
+            else f"☎  {t('call_analysis_mode', lang)}"
         ),
-        horizontal=True,
         key="analysis_mode",
+        default="single",
+        selection_mode="single",
+        width="stretch",
     )
+    mode = mode or "single"
+    render_mode_intro(mode, lang)
 
     if mode == "call":
         render_call_analysis(lang)
@@ -859,6 +955,7 @@ def render_app() -> None:
                 label_visibility="collapsed",
                 key="audio_upload",
             )
+            st.caption(t("upload_help", lang))
             audio_bytes = uploaded.getvalue() if uploaded is not None else None
             selected_hash = sync_selected_upload(audio_bytes)
 
@@ -917,42 +1014,59 @@ def render_app() -> None:
     if result_is_current:
         st.markdown("<div style='height:1.2rem'></div>", unsafe_allow_html=True)
         render_result(st.session_state.result, lang)
-
-        run_robustness = st.button(
-            t("robustness_button", lang),
-            use_container_width=True,
-            key="run_robustness",
+        resilience_tab, report_tab = st.tabs(
+            ["◌  Transmission resilience", "⇩  Evidence report"]
         )
-        if run_robustness and audio_bytes is not None:
-            st.session_state.robustness_error = None
-            with st.spinner(t("robustness_running", lang)):
-                try:
-                    report = run_robustness_analysis(
-                        audio_bytes,
-                        st.session_state.result,
-                    )
-                    st.session_state.robustness_report = report
-                    st.session_state.robustness_hash = selected_hash
-                except Exception as exc:  # noqa: BLE001
-                    LOGGER.exception("Robustness analysis failed", exc_info=exc)
-                    st.session_state.robustness_report = None
-                    st.session_state.robustness_hash = None
-                    st.session_state.robustness_error = safe_error_message(exc, lang)
+        with resilience_tab:
+            st.markdown("### Test real-world transmission conditions")
+            st.caption(
+                "Compare the selected clip with Opus, G.711, and telephone-band "
+                "versions using the same model and thresholds."
+            )
+            run_robustness = st.button(
+                t("robustness_button", lang),
+                type="primary",
+                use_container_width=True,
+                key="run_robustness",
+            )
+            if run_robustness and audio_bytes is not None:
+                st.session_state.robustness_error = None
+                with st.spinner(t("robustness_running", lang)):
+                    try:
+                        report = run_robustness_analysis(
+                            audio_bytes,
+                            st.session_state.result,
+                        )
+                        st.session_state.robustness_report = report
+                        st.session_state.robustness_hash = selected_hash
+                    except Exception as exc:  # noqa: BLE001
+                        LOGGER.exception("Robustness analysis failed", exc_info=exc)
+                        st.session_state.robustness_report = None
+                        st.session_state.robustness_hash = None
+                        st.session_state.robustness_error = safe_error_message(
+                            exc, lang
+                        )
 
-        robustness_is_current = (
-            st.session_state.robustness_report is not None
-            and st.session_state.robustness_hash == selected_hash
-        )
-        if st.session_state.robustness_error:
-            st.warning(st.session_state.robustness_error)
-        if robustness_is_current:
-            render_robustness_report(st.session_state.robustness_report, lang)
+            robustness_is_current = (
+                st.session_state.robustness_report is not None
+                and st.session_state.robustness_hash == selected_hash
+            )
+            if st.session_state.robustness_error:
+                st.warning(st.session_state.robustness_error)
+            if robustness_is_current:
+                render_robustness_report(st.session_state.robustness_report, lang)
 
-        render_report_download(
-            st.session_state.result,
-            st.session_state.audio_filename or "uploaded_audio",
-            lang,
-        )
+        with report_tab:
+            st.markdown("### Download the screening result")
+            st.caption(
+                "Create a concise PDF containing the verdict, score, decision "
+                "policy, audio hash, and safety limitations."
+            )
+            render_report_download(
+                st.session_state.result,
+                st.session_state.audio_filename or "uploaded_audio",
+                lang,
+            )
 
     st.markdown(
         f"""

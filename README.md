@@ -6,6 +6,7 @@ The head is **AASIST-inspired, not an implementation of the full AASIST architec
 
 ## Current status
 
+- The final Streamlit interface uses a guided two-mode dashboard with a capability overview, animated scan visual, and separate evidence tabs for resilience, conversation review, timelines, and exports.
 - The upload path now rejects empty, silent, too-short, too-long, non-finite, and oversized audio before model inference.
 - The UI returns `Likely genuine`, `Inconclusive`, or `Likely synthetic`, and labels its number as a model score rather than proof.
 - Results and PDF downloads are bound to the exact SHA-256 hash of the currently selected audio.
@@ -124,6 +125,7 @@ The notebook reads the token from Kaggle Secrets and never prints it. Do not pas
 - `data_pipeline/` - frozen splits, leakage audit, and v2 split builder
 - `evaluation/` - historical benchmark and robustness artifacts
 - `tests/` - safety/policy/report tests
+- `docs/Voice_Guard_Final_Project_Report.docx` - complete project closure report with architecture, UI flows, results, limitations, and next implementation
 
 ## Long call analysis
 
