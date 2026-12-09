@@ -125,7 +125,7 @@ def configure(document: Document) -> None:
 
     footer = section.footer.paragraphs[0]
     footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = footer.add_run("Project closure report  |  8 December 2026  |  ")
+    run = footer.add_run("Project closure report  |  9 December 2026  |  ")
     run.font.size = Pt(8.5)
     field = OxmlElement("w:fldSimple")
     field.set(qn("w:instr"), "PAGE")
@@ -270,7 +270,7 @@ def architecture_diagram(path: Path) -> None:
     draw = ImageDraw.Draw(image)
     draw.text((70, 45), "Voice Guard system architecture", fill="black", font=font(42, True))
     layers = [
-        ("User interface", ["Quick clip", "Long call", "Evidence exports"], "#EFF4FF"),
+        ("User interface", ["Quick clip", "Long call", "Guidance and exports"], "#EFF4FF"),
         ("Orchestration", ["Input validation", "Window analysis", "ASR and diarization"], "#F7F9FC"),
         ("Detection and analysis", ["XLS R encoder", "Graph attention head", "Conversation cue engine"], "#EEF9F4"),
         ("Evidence", ["Scores and timeline", "Codec comparison", "JSON CSV PDF reports"], "#FFF7ED"),
@@ -336,6 +336,7 @@ def prepare_assets() -> dict[str, Path]:
     assets = {
         "architecture": ASSETS / "architecture.png",
         "quick_flow": ASSETS / "quick_flow.png",
+        "guidance_flow": ASSETS / "guidance_flow.png",
         "call_flow": ASSETS / "call_flow.png",
         "training": ASSETS / "training_eer.png",
         "robustness": ASSETS / "robustness_eer.png",
@@ -349,8 +350,18 @@ def prepare_assets() -> dict[str, Path]:
         [
             ("Choose mode", "Select Quick Clip from the full-width mode switch."),
             ("Upload", "Add a one to thirty second recording in a supported format."),
-            ("Review", "Read the three-way result, score, guidance, and technical evidence."),
-            ("Extend", "Test channel conditions or export the evidence report."),
+            ("Review", "Read the three-way result and model score."),
+            ("Act safely", "Follow verdict-aware guidance, then compare channels or export the report."),
+        ],
+    )
+    flow_diagram(
+        assets["guidance_flow"],
+        "Post-prediction safety flow",
+        [
+            ("Pause", "Do not pay, share codes, or follow an urgent request before verification."),
+            ("Verify", "Use a trusted number that was not supplied in the suspicious contact."),
+            ("Preserve", "Keep original audio, call details, messages, and transaction records."),
+            ("Report", "Choose Chakshu, 1930, cybercrime.gov.in, or emergency help as appropriate."),
         ],
     )
     flow_diagram(
@@ -413,27 +424,27 @@ def build() -> None:
     document.add_paragraph("VOICE GUARD", style="Subtitle")
     document.add_paragraph("Final Project Report", style="Title")
     document.add_paragraph(
-        "Synthetic voice screening, channel comparison, long call review, and multilingual conversation evidence",
+        "Synthetic voice screening, user safety guidance, long call review, and multilingual conversation evidence",
         style="Subtitle",
     )
     document.add_paragraph("\n")
     para(
         document,
-        "Voice Guard is complete as a research demonstration and presentation system. The repository now includes the original short-clip detector, codec comparison, long-call timeline, automatic transcription, multilingual conversation cues, anonymous speaker clustering, evidence exports, a polished Streamlit interface, and reproducible tests. This report records what was built, what the measured results show, and which limitations remain outside the project closure claim.",
+        "Voice Guard is complete as a research demonstration and presentation system. The repository now includes the original short-clip detector, verdict-aware safety guidance, official India reporting routes, codec comparison, long-call timeline, automatic transcription, multilingual conversation cues, anonymous speaker clustering, evidence exports, a polished Streamlit interface, and reproducible tests. This report records what was built, what the measured results show, and which limitations remain outside the project closure claim.",
     )
     table(
         document,
         ("Project item", "Closure status", "Evidence"),
         [
             ("Product workflow", "Complete", "Quick clip and long call modes with guided evidence review"),
-            ("Feature implementation", "Complete", "Codec, timeline, ASR, cues, speakers, CSV and PDF"),
-            ("Automated verification", "Pass", "63 repository tests after the final interface release"),
+            ("Feature implementation", "Complete", "Guidance, codec, timeline, ASR, cues, speakers, CSV and PDF"),
+            ("Automated verification", "Pass", "79 repository tests after the guidance release"),
             ("Research claim", "Qualified", "Historical v1 evidence has known group overlap"),
         ],
         (2.05, 1.25, 3.35),
         (1,),
     )
-    para(document, "Prepared for project closure on 8 December 2026.")
+    para(document, "Updated for project closure on 9 December 2026.")
 
     page(document, "Project purpose and completed scope", "1  Project overview")
     para(document, "Voice Guard helps a reviewer examine an audio clip or call for acoustic patterns associated with synthetic speech. It presents automated evidence and safety guidance rather than declaring identity, intent, or fraud.")
@@ -446,6 +457,7 @@ def build() -> None:
             ("Long call analysis", "Scores overlapping windows for up to fifteen minutes", "Timeline and flagged ranges"),
             ("Conversation analysis", "Transcribes and screens English, Hindi, Tamil, and Kannada", "Tone, risk, and cue categories"),
             ("Speaker-aware review", "Clusters anonymous acoustic speakers", "Speaker-linked transcript summaries"),
+            ("Post-prediction guidance", "Explains verification, preservation, reporting, and account safety", "Verdict-aware next steps"),
             ("Evidence export", "Produces CSV and PDF outputs", "Shareable review artifacts"),
         ],
         (1.75, 3.05, 1.95),
@@ -539,14 +551,31 @@ def build() -> None:
         "The result remains bound to the selected file hash.",
     ])
 
-    page(document, "Long call interface flow", "8  User flow")
-    add_figure(document, assets["call_flow"], "Figure 5  Long call evidence flow")
+    page(document, "Post prediction guidance and reporting", "8  User safety")
+    para(document, "Every Quick Clip result now includes a plain-language What to do next section. The first instruction changes with the verdict. A likely synthetic result tells the user to stop and avoid acting. An inconclusive result tells the user to pause the request. A likely genuine result retains normal safeguards because acoustic screening does not verify identity or intent.")
+    add_figure(document, assets["guidance_flow"], "Figure 5  Safety actions presented after a prediction")
+    table(
+        document,
+        ("Situation", "Recommended route", "Information to retain"),
+        [
+            ("Suspicious call, SMS, or WhatsApp message with no loss", "Sanchar Saathi and Chakshu", "Original message or audio, sender, date, and time"),
+            ("Money sent or cybercrime victim", "Call 1930, contact the bank or payment provider, and file at cybercrime.gov.in", "Transaction ID, amount, account, screenshots, and original communication"),
+            ("Immediate physical danger", "Call 112 or local police", "Location and current safety information"),
+        ],
+        (2.25, 2.55, 1.9),
+    )
+    para(document, "The interface links to the Government of India National Cyber Crime Reporting Portal and the Department of Telecommunications Sanchar Saathi portal. The reporting paths were checked against official guidance on 9 December 2026.")
+    para(document, "The user may attach the Voice Guard automated analysis PDF to a complaint together with the original recording and other records. The interface explicitly labels that PDF as a screening result, not proof of identity, fraud, or deception. It also warns the user not to confront or publicly accuse someone based only on the model output.")
+    para(document, "The guidance is available in English, Hindi, Tamil, and Kannada. Automated tests cover all three verdicts in every interface language, the fallback for an unknown verdict, the official reporting destinations, and the distinction between screening and proof.")
+
+    page(document, "Long call interface flow", "9  User flow")
+    add_figure(document, assets["call_flow"], "Figure 6  Long call evidence flow")
     para(document, "The long-call screen now separates evidence into three tabs. Voice Timeline contains the window chart and flagged ranges. Conversation contains ASR, cue analysis, and anonymous speaker summaries. Exports contains the window CSV and PDF report.")
     call_screen = Path("/tmp/voice_guard_ui_call.png")
     if call_screen.exists():
-        add_figure(document, call_screen, "Figure 6  Verified long-call upload workspace", 6.45)
+        add_figure(document, call_screen, "Figure 7  Verified long-call upload workspace", 6.45)
 
-    page(document, "Input safety and result integrity", "9  Product safeguards")
+    page(document, "Input safety and result integrity", "10  Product safeguards")
     table(
         document,
         ("Control", "Behavior"),
@@ -562,7 +591,7 @@ def build() -> None:
     )
     para(document, "These controls address a common demo failure mode: a polished interface can otherwise display a previous result after a different file is selected. Voice Guard prevents that state mismatch.")
 
-    page(document, "Transmission robustness feature", "10  Feature implementation")
+    page(document, "Transmission robustness feature", "11  Feature implementation")
     para(document, "The Quick Clip workflow can create three in-memory variants of the selected audio and score each with the same checkpoint and thresholds. It reports the score change and whether the three-way verdict changes.")
     table(
         document,
@@ -576,8 +605,8 @@ def build() -> None:
     )
     para(document, "This feature is a diagnostic comparison. It does not mean the model was retrained with codec augmentation or proven robust under every transmission path.")
 
-    page(document, "Historical robustness results", "11  Measured results")
-    add_figure(document, assets["robustness"], "Figure 7  EER increases under Opus and 10 dB MUSAN noise")
+    page(document, "Historical robustness results", "12  Measured results")
+    add_figure(document, assets["robustness"], "Figure 8  EER increases under Opus and 10 dB MUSAN noise")
     table(
         document,
         ("Condition", "Clips", "EER", "ROC AUC"),
@@ -591,7 +620,7 @@ def build() -> None:
     )
     para(document, "Opus caused a moderate EER increase, while additive 10 dB noise caused a large degradation. Noise and channel diversity therefore remain the clearest model-improvement priority after project closure.")
 
-    page(document, "Threshold orientation correction", "12  Evaluation correction")
+    page(document, "Threshold orientation correction", "13  Evaluation correction")
     para(document, threshold["finding"])
     clean_points = threshold["datasets"][0]["operating_points"]
     table(
@@ -607,7 +636,7 @@ def build() -> None:
     )
     para(document, "The corrected threshold is not selected because it gives the best test accuracy. It is reported because the validation bonafide-score threshold must be negated before use in fake-logit space.")
 
-    page(document, "Long call analysis", "13  Feature implementation")
+    page(document, "Long call analysis", "14  Feature implementation")
     para(document, "Long Call Analysis accepts recordings from thirty seconds to fifteen minutes. It finds speech-active regions, scores overlapping six-second windows with a three-second hop, preserves original timestamps, and merges adjacent flagged windows into review ranges.")
     table(
         document,
@@ -623,8 +652,8 @@ def build() -> None:
     )
     para(document, "A fifteen-minute stress run completed 300 windows in 75.62 seconds with approximately 2.10 GiB maximum resident memory in the recorded acceptance environment.")
 
-    page(document, "Long call acceptance results", "14  Measured results")
-    add_figure(document, assets["long_call"], "Figure 8  Boundary localization passed two of five constructed calls")
+    page(document, "Long call acceptance results", "15  Measured results")
+    add_figure(document, assets["long_call"], "Figure 9  Boundary localization passed two of five constructed calls")
     table(
         document,
         ("Acceptance measure", "Result", "Interpretation"),
@@ -639,7 +668,7 @@ def build() -> None:
     )
     para(document, "The correct presentation claim is that long-call analysis operates end to end and kept five controlled all-real calls clean. It did not reliably localize every synthetic interval boundary.")
 
-    page(document, "Conversation and speaker-aware analysis", "15  Feature implementation")
+    page(document, "Conversation and speaker-aware analysis", "16  Feature implementation")
     para(document, "The conversation workflow transcribes the call with multilingual Whisper, retains timestamped segments, screens configured cue phrases, and reports tone separately from risk. A lightweight offline acoustic clusterer assigns anonymous Speaker A and Speaker B labels before the same cue analysis runs per speaker.")
     table(
         document,
@@ -655,8 +684,8 @@ def build() -> None:
     )
     para(document, "Unicode normalization preserves letters, numbers, vowel signs, viramas, and combining marks. Each segment contributes at most one hit per cue category, preventing synonymous variants from double counting one request.")
 
-    page(document, "Conversation acceptance suite", "16  Measured results")
-    add_figure(document, assets["validation"], "Figure 9  Results on the checked-in sixteen-case regression fixture")
+    page(document, "Conversation acceptance suite", "17  Measured results")
+    add_figure(document, assets["validation"], "Figure 10  Results on the checked-in sixteen-case regression fixture")
     table(
         document,
         ("Language", "Cases", "Risk accuracy", "Category F1", "Benign FPR"),
@@ -669,7 +698,7 @@ def build() -> None:
     )
     para(document, "All sixteen transparent English, Hindi, Tamil, and Kannada cases match the expected risk and category labels. This proves that known regressions remain fixed. It does not estimate population accuracy or false-positive rate.")
 
-    page(document, "Emotion diagnostic", "17  Supporting analysis")
+    page(document, "Emotion diagnostic", "18  Supporting analysis")
     para(document, "The historical frozen-test predictions include 979 rows with one of six emotion labels. Per-emotion EER was computed with 1,000 bootstrap iterations as a diagnostic slice.")
     table(
         document,
@@ -683,7 +712,7 @@ def build() -> None:
     )
     para(document, "These values are not final publication evidence because the underlying historical split has known group overlap. The analysis remains useful as a reproducible method and a baseline for the future group-safe evaluation.")
 
-    page(document, "Software verification and reproducibility", "18  Engineering quality")
+    page(document, "Software verification and reproducibility", "19  Engineering quality")
     table(
         document,
         ("Verification area", "Coverage"),
@@ -695,13 +724,14 @@ def build() -> None:
             ("Conversation", "Unicode normalization, cue counts, tone, and risk"),
             ("Speaker flow", "Clustering, alignment, per-speaker isolation, and orchestration"),
             ("Reports", "Single-clip and long-call evidence generation"),
-            ("Current automated suite", "63 tests passed after the final interface restructuring"),
+            ("User guidance", "Verdict paths, four languages, reporting routes, and proof disclaimer"),
+            ("Current automated suite", "79 tests passed after the post-prediction guidance release"),
         ],
         (2.35, 4.35),
     )
     para(document, "The final release reruns the complete automated suite after the interface changes. The report builder is also checked into the repository so this document can be regenerated from the recorded JSON evidence.")
 
-    page(document, "Project closure status", "19  Final assessment")
+    page(document, "Project closure status", "20  Final assessment")
     table(
         document,
         ("Area", "Status", "Closure statement"),
@@ -711,6 +741,7 @@ def build() -> None:
             ("Long-call workflow", "Complete", "Timeline, ranges, CSV, PDF"),
             ("Conversation workflow", "Complete", "ASR, risk, tone, cues, speakers"),
             ("Multilingual regression", "Complete", "Four-language checked-in fixture"),
+            ("User guidance", "Complete", "Verdict-aware actions and official India reporting routes"),
             ("Interface", "Complete", "Polished mode-based dashboard and evidence tabs"),
             ("Production validation", "Outside closure", "Independent natural-call corpus still required"),
         ],
@@ -719,7 +750,7 @@ def build() -> None:
     )
     para(document, "Project conclusion. Voice Guard is ready to close as a complete research demonstration and presentation project. The remaining items are deployment and research-validation extensions rather than unfinished product workflows.", "Project conclusion.")
 
-    page(document, "Work after project closure", "20  Next implementation")
+    page(document, "Work after project closure", "21  Next implementation")
     para(document, "If the project continues, the next implementation should be a locked natural-call evaluation pack rather than another interface feature. It should reuse the existing evaluators and add the evidence required for stronger model claims.")
     table(
         document,
