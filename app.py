@@ -27,6 +27,7 @@ import evidence_report
 import i18n
 import speech_transcription
 import ui_kit
+import user_guidance
 from i18n import t
 
 
@@ -365,6 +366,55 @@ def render_result(result, lang: str) -> None:
         quality = result.metadata.get("audio_quality", {})
         if quality.get("quality_warning"):
             st.warning(t("quality_warning_clipping", lang))
+
+
+def render_next_steps(verdict: str, lang: str) -> None:
+    """Render verdict-aware safety and official reporting guidance."""
+    plan = user_guidance.get_guidance_plan(verdict, lang)
+    css_kind = {
+        "real": "safe",
+        "fake": "alert",
+        "uncertain": "caution",
+    }[plan.verdict]
+    steps_html = "".join(
+        """
+        <article class="vg-guidance-step">
+          <span>{number}</span>
+          <div><h4>{title}</h4><p>{body}</p></div>
+        </article>
+        """.format(
+            number=index,
+            title=html.escape(step.title),
+            body=html.escape(step.body),
+        )
+        for index, step in enumerate(plan.steps, start=1)
+    )
+    st.markdown(
+        f"""
+        <section class="vg-guidance-shell {css_kind}">
+          <div class="vg-guidance-heading">
+            <div class="vg-section-kicker">{html.escape(plan.eyebrow)}</div>
+            <h2>{html.escape(plan.title)}</h2>
+            <p>{html.escape(plan.intro)}</p>
+          </div>
+          <div class="vg-guidance-steps">{steps_html}</div>
+          <div class="vg-evidence-strip">
+            <div class="vg-evidence-icon">⇩</div>
+            <div>
+              <h4>{html.escape(plan.evidence_title)}</h4>
+              <p>{html.escape(plan.evidence_body)}</p>
+            </div>
+          </div>
+          <div class="vg-report-actions">
+            <a href="{user_guidance.SANCHAR_SAATHI_URL}" target="_blank" rel="noopener noreferrer">◉&nbsp; {html.escape(plan.suspected_report_label)}</a>
+            <a href="{user_guidance.CYBERCRIME_URL}" target="_blank" rel="noopener noreferrer">↗&nbsp; {html.escape(plan.victim_report_label)}</a>
+            <a class="urgent" href="tel:{user_guidance.FINANCIAL_FRAUD_HELPLINE}">☎&nbsp; {html.escape(plan.call_label)}</a>
+          </div>
+          <p class="vg-guidance-caution">ⓘ&nbsp; {html.escape(plan.caution)}</p>
+        </section>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def render_robustness_report(report, lang: str) -> None:
@@ -1014,6 +1064,7 @@ def render_app() -> None:
     if result_is_current:
         st.markdown("<div style='height:1.2rem'></div>", unsafe_allow_html=True)
         render_result(st.session_state.result, lang)
+        render_next_steps(st.session_state.result.verdict, lang)
         resilience_tab, report_tab = st.tabs(
             ["◌  Transmission resilience", "⇩  Evidence report"]
         )

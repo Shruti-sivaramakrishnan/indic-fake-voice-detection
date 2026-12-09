@@ -9,6 +9,7 @@ The head is **AASIST-inspired, not an implementation of the full AASIST architec
 - The final Streamlit interface uses a guided two-mode dashboard with a capability overview, animated scan visual, and separate evidence tabs for resilience, conversation review, timelines, and exports.
 - The upload path now rejects empty, silent, too-short, too-long, non-finite, and oversized audio before model inference.
 - The UI returns `Likely genuine`, `Inconclusive`, or `Likely synthetic`, and labels its number as a model score rather than proof.
+- Every prediction now includes verdict-aware, plain-language next steps: independent verification, evidence preservation, account protection, and official India reporting routes through Sanchar Saathi/Chakshu, helpline 1930, and the National Cyber Crime Reporting Portal.
 - Results and PDF downloads are bound to the exact SHA-256 hash of the currently selected audio.
 - Automatic language identification is disabled. The removed SpeechBrain path did not correctly parse/resample all inputs and did not cover all 16 target languages.
 - Evaluation threshold orientation is explicit in both bonafide-score and fake-logit space.
